@@ -152,6 +152,11 @@ nav button[aria-selected="true"] svg{animation:bnc .38s ease}
 .dc.td{outline:2px solid var(--hl);outline-offset:1px}
 .dc .tt{font-size:10px;line-height:1.05;font-weight:700;max-width:92%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
 .hat{position:absolute;top:-11px;left:50%;width:19px;height:19px;transform:translateX(-50%) rotate(14deg);pointer-events:none}
+.seg2{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
+.seg2 button{flex:1;border:0;background:none;border-radius:10px;padding:10px;font-weight:600;color:var(--mut);min-height:44px}
+.seg2 button[aria-pressed="true"]{background:var(--ac);color:var(--on)}
+.strip{display:flex;gap:3px;margin-top:10px}
+.strip i{flex:1;height:14px;border-radius:4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 </style>
@@ -183,7 +188,7 @@ nav button[aria-selected="true"] svg{animation:bnc .38s ease}
             <div><span>C · odak oranı</span><b id="cC">0%</b></div>
           </div>
         </div>
-        <div class="note">Verim = ((8A + 2B) / 10) × C × 100. A ve B en fazla %100 sayılır.</div>
+        <div class="note">Verim = (0,8·A + 0,2·B) × C × 100. A ve B en fazla 1 (%100) sayılır.</div>
       </div>
     </div></div>
   </section>
@@ -201,12 +206,14 @@ nav button[aria-selected="true"] svg{animation:bnc .38s ease}
   </section>
 
   <section class="view" id="v-week">
-    <h1>Haftalık özet</h1>
-    <div class="card"><h2>Son 7 günün verimi</h2><div class="bars" id="bars"></div></div>
-    <div class="card"><div class="grid" id="wk"></div></div>
+    <h1>Özet</h1>
+    <div class="seg2" id="so"><button data-o="odak" aria-pressed="true">Odak</button><button data-o="habit" aria-pressed="false">Habit</button></div>
+    <div class="seg2" id="sp"><button data-p="7" aria-pressed="true">Hafta</button><button data-p="30" aria-pressed="false">Ay</button><button data-p="365" aria-pressed="false">Yıl</button></div>
+    <div id="ob"></div>
   </section>
 
-  <section class="view" id="v-habit">
+  
+<section class="view" id="v-habit">
     <h1>Alışkanlıklar</h1>
     <div id="hl"></div>
     <button class="dh" id="hdh" aria-expanded="false"><span>Yeni alışkanlık ekle</span><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
@@ -245,6 +252,9 @@ nav button[aria-selected="true"] svg{animation:bnc .38s ease}
     <div class="card">
       <h2>Veriler</h2>
       <div class="note" style="margin:0 0 8px">Veriler yalnızca bu cihazdaki tarayıcıda saklanır.</div>
+      <div class="note" style="margin:0 0 8px">Yedek: tüm verilerin tek bir metin olarak kopyalanır. Metni bir yere kaydedip istediğin zaman geri yükleyebilirsin.</div>
+      <textarea id="bk" rows="3" placeholder="Yedek metni burada görünür ya da buraya yapıştır"></textarea>
+      <div class="row" style="margin:8px 0"><button class="btn" id="bc" style="min-height:44px;font-size:15px;margin:0">Yedeği kopyala</button><button class="btn stop" id="bl" style="min-height:44px;font-size:15px;margin:0">Geri yükle</button></div>
       <button class="link" id="rs">Tüm verileri sil</button>
     </div>
   </section>
@@ -316,7 +326,7 @@ function flush(){
 function fmt(s){s=Math.floor(s);return p2(Math.floor(s/3600))+":"+p2(Math.floor(s%3600/60))+":"+p2(s%60);}
 function score(d){
   var A=Math.min((d.q+50*d.th)/S.set.tq,1),B=Math.min(d.desk/3600/S.set.td,1),C=d.desk>0?Math.min(d.act/d.desk,1):0;
-  return{A:A,B:B,C:C,s:((8*A+2*B)/10)*C*100};
+  return{A:A,B:B,C:C,s:(0.8*A+0.2*B)*C*100};
 }
 function ok(k){var x=live(k);return x.act>=900||x.q>0||x.th>0;}
 function streak(){
@@ -359,21 +369,58 @@ function paint(){
   $("st").textContent=streak();
   if($("v-week").classList.contains("show"))week();
 }
-var WD=["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"];
-function week(){
-  var html="",tot={desk:0,act:0,q:0,th:0,s:0},best=-1,bd="",focus=0,fn=0;
-  for(var i=6;i>=0;i--){
-    var dt=new Date();dt.setDate(dt.getDate()-i);var k=dk(dt),d=live(k),sc=score(d);
-    tot.desk+=d.desk;tot.act+=d.act;tot.q+=d.q;tot.th+=d.th;tot.s+=sc.s;
-    if(d.desk>0){focus+=sc.C;fn++;}
-    if(sc.s>best){best=sc.s;bd=WD[dt.getDay()];}
-    html+='<div class="bar'+(i===0?" today":"")+'"><em>'+Math.round(sc.s)+'</em><i style="height:'+Math.max(sc.s,2)+'%"></i><span>'+WD[dt.getDay()]+'</span></div>';
-  }
-  $("bars").innerHTML=html;
-  var h=function(s){return(s/3600).toFixed(1).replace(".",",")};
-  var cells=[[h(tot.desk)+" sa","Masa başı"],[h(tot.act)+" sa","Aktif çalışma"],[tot.q,"Çözülen soru"],[String(tot.th).replace(".",",")+" sa","Konu çalışma"],[Math.round(tot.s/7),"Ortalama verim"],[best>0?bd+" · "+Math.round(best):"–","En verimli gün"],[fn?pc(focus/fn):"–","Ortalama odak"],[streak()+" gün","Seri"]];
-  $("wk").innerHTML=cells.map(function(c){return'<div class="stat"><b>'+c[0]+'</b><span>'+c[1]+'</span></div>'}).join("");
+var WD=["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"],oSeg="odak",oP=7;
+function pdays(n){var a=[];for(var i=n-1;i>=0;i--){var dt=new Date();dt.setDate(dt.getDate()-i);var k=dk(dt),d=live(k);a.push({k:k,dt:dt,d:d,sc:score(d)});}return a;}
+function dayAll(k){var a=hAct(k);return a.length?a.every(function(z){return z.done[k]}):null;}
+function chain(){
+  if(!S.habits.length)return 0;
+  var mn=S.habits.reduce(function(m,z){return z.start<m?z.start:m},S.habits[0].start),n=0,d=new Date(),g=0;
+  if(dayAll(dk(d))===false)d.setDate(d.getDate()-1);
+  while(g++<3650){var k=dk(d);if(k<mn)break;var r=dayAll(k);if(r===true)n++;else if(r===false)break;d.setDate(d.getDate()-1);}
+  return n;
 }
+function hBest(h){var ks=Object.keys(h.done).sort(),b=0,c=0,p=null;ks.forEach(function(k){var d=new Date(k+"T00:00:00");if(p&&Math.round((d-p)/864e5)===1)c++;else c=1;if(c>b)b=c;p=d;});return b;}
+function chartSvg(D,w){
+  var n=D.length,W=320,H=170,L=28,R=8,T0=10,B=22,iw=W-L-R,ih=H-T0-B,X=function(i){return L+(n>1?i*iw/(n-1):0)},Y=function(v){return T0+(100-v)/100*ih};
+  var g="",p="",m="";
+  [0,50,100].forEach(function(v){g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" style="stroke:var(--line)"/><text x="'+(L-4)+'" y="'+(Y(v)+3)+'" text-anchor="end" style="fill:var(--mut);font-size:9px">'+v+"</text>";});
+  D.forEach(function(o,i){
+    p+=(i?" ":"")+X(i).toFixed(1)+","+Y(o.sc.s).toFixed(1);
+    var a=D.slice(Math.max(0,i-w+1),i+1),av=a.reduce(function(t,q){return t+q.sc.s},0)/a.length;
+    m+=(i?" ":"")+X(i).toFixed(1)+","+Y(av).toFixed(1);
+  });
+  var ar=p+" "+X(n-1).toFixed(1)+","+Y(0)+" "+X(0).toFixed(1)+","+Y(0);
+  var dots=n<=14?D.map(function(o,i){return'<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(o.sc.s).toFixed(1)+'" r="3" style="fill:var(--ac)"/>'}).join(""):"";
+  var lb=[0,Math.floor((n-1)/2),n-1].map(function(i){var o=D[i];return'<text x="'+X(i).toFixed(1)+'" y="'+(H-6)+'" text-anchor="'+(i===0?"start":i===n-1?"end":"middle")+'" style="fill:var(--mut);font-size:9px">'+o.dt.getDate()+" "+MON[o.dt.getMonth()].slice(0,3)+"</text>"}).join("");
+  return'<svg viewBox="0 0 '+W+" "+H+'" style="width:100%;height:auto;display:block">'+g+'<polygon points="'+ar+'" style="fill:var(--ac);opacity:.15"/><polyline points="'+p+'" style="fill:none;stroke:var(--ac);stroke-width:2.2;stroke-linejoin:round"/><polyline points="'+m+'" style="fill:none;stroke:var(--hl);stroke-width:2;stroke-dasharray:4 3"/>'+dots+lb+"</svg>";
+}
+function drawO(){
+  var P=oP,D=pdays(P),h="",H=function(v){return(v/3600).toFixed(1).replace(".",",")};
+  
+  if(oSeg==="odak"){
+    var tot={desk:0,act:0,q:0,th:0,s:0},best=-1,bd="",fc=0,fn=0;
+    D.forEach(function(o){var d=o.d;tot.desk+=d.desk;tot.act+=d.act;tot.q+=d.q;tot.th+=d.th;tot.s+=o.sc.s;if(d.desk>0){fc+=o.sc.C;fn++;}if(o.sc.s>best){best=o.sc.s;bd=o.dt.getDate()+" "+MON[o.dt.getMonth()].slice(0,3);}});
+    h='<div class="card"><h2>Verim grafiği · son '+P+' gün</h2>'+chartSvg(D,P===365?30:7)+'<div class="lgl"><span>— günlük verim</span><span>- - '+(P===365?30:7)+' günlük ortalama</span></div></div>';
+    if(P===7)h+='<div class="card"><h2>Günlük verim</h2><div class="bars">'+D.map(function(o,i){return'<div class="bar'+(i===6?" today":"")+'"><em>'+Math.round(o.sc.s)+'</em><i style="height:'+Math.max(o.sc.s,2)+'%"></i><span>'+WD[o.dt.getDay()]+"</span></div>"}).join("")+"</div></div>";
+    var cells=[[H(tot.desk)+" sa","Masa başı"],[H(tot.act)+" sa","Aktif çalışma"],[tot.q,"Çözülen soru"],[String(Math.round(tot.th*100)/100).replace(".",",")+" sa","Konu çalışma"],[Math.round(tot.s/P),"Ortalama verim"],[best>0?bd+" · "+Math.round(best):"–","En verimli gün"],[fn?pc(fc/fn):"–","Ortalama odak"],[streak()+" gün","Çalışma serisi"]];
+    h+='<div class="card"><h2>'+(P===7?"Haftalık":P===30?"Aylık":"Yıllık")+' özet</h2><div class="grid">'+cells.map(function(c){return'<div class="stat"><b>'+c[0]+"</b><span>"+c[1]+"</span></div>"}).join("")+"</div></div>";
+  }else{
+    if(!S.habits.length){h='<div class="card note" style="margin:0">Henüz alışkanlık yok. Habit sekmesinden ekleyebilirsin.</div>';}
+    else{
+      var ch=chain(),t=dk(),ac=hAct(t),dn=ac.filter(function(z){return z.done[t]}).length,D14=pdays(14);
+      h='<div class="card"><h2>Zincir</h2><div class="grid"><div class="stat"><b>🔥 '+ch+' gün</b><span>tüm alışkanlıklar kesintisiz</span></div><div class="stat"><b>'+Math.floor(ch/7)+' hafta</b><span>kaçırmadan</span></div><div class="stat"><b>'+dn+" / "+ac.length+'</b><span>bugün tamamlanan</span></div><div class="stat"><b>'+S.habits.length+"</b><span>alışkanlık</span></div></div></div>";
+      S.habits.forEach(function(z){
+        var st=hStreak(z),cnt=0,den=0;
+        D.forEach(function(o){if(o.k>=z.start){den++;if(z.done[o.k])cnt++;}});
+        h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+esc(z.name)+'</b><span style="font-weight:800">🔥 '+st+' gün</span></div><div class="strip">'+D14.map(function(o){return'<i style="background:'+(z.done[o.k]?z.color:"var(--line)")+";opacity:"+(o.k<z.start?.35:1)+'"></i>'}).join("")+'</div><div class="grid" style="margin-top:10px"><div class="stat"><b>'+Math.floor(st/7)+' hafta</b><span>kesintisiz</span></div><div class="stat"><b>'+hBest(z)+' gün</b><span>en uzun seri</span></div><div class="stat"><b>'+(den?Math.round(cnt/den*100):0)+'%</b><span>son '+P+' gün</span></div><div class="stat"><b>'+Object.keys(z.done).length+" / "+z.goal+"</b><span>hedef ilerleme</span></div></div></div>";
+      });
+    }
+  }
+  $("ob").innerHTML=h;
+}
+function week(){drawO();}
+$("so").onclick=function(e){var b=e.target.closest("button");if(!b)return;oSeg=b.dataset.o;[].forEach.call(this.children,function(x){x.setAttribute("aria-pressed",x===b)});drawO();};
+$("sp").onclick=function(e){var b=e.target.closest("button");if(!b)return;oP=+b.dataset.p;[].forEach.call(this.children,function(x){x.setAttribute("aria-pressed",x===b)});drawO();};
 
 /* konu haritası */
 function tk(g,di,ti){return g+di+"."+ti}
@@ -518,6 +565,18 @@ $("sty").onclick=function(e){var b=e.target.closest("button");if(!b)return;sty=s
 $("sev").oninput=saveEv;
 $("snt").oninput=function(){var v=this.value;if(v.trim())S.notes[sel]=v;else delete S.notes[sel];save();drawC();};
 
+/* yedek */
+function flash(b,t,o){b.textContent=t;setTimeout(function(){b.textContent=o},2000);}
+$("bc").onclick=function(){
+  var t=JSON.stringify(S),b=this;$("bk").value=t;$("bk").select();
+  try{navigator.clipboard.writeText(t).then(function(){flash(b,"Kopyalandı ✓","Yedeği kopyala")},function(){flash(b,"Metni elle kopyala","Yedeği kopyala")});}catch(e){flash(b,"Metni elle kopyala","Yedeği kopyala");}
+};
+$("bl").onclick=function(){
+  try{var o=JSON.parse($("bk").value);if(!o||typeof o!=="object"||!o.set)throw 0;
+    S={set:Object.assign({},DEF.set,o.set),days:o.days||{},run:{d:null,a:null,day:null},topics:o.topics||{},habits:o.habits||[],notes:o.notes||{},events:o.events||{}};
+    save();location.reload();
+  }catch(e){flash(this,"Geçersiz yedek","Geri yükle");}
+};
 /* bildirimde kronometre (yalnızca APK) */
 function nat(){
   var P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Stopwatch;if(!P)return;
